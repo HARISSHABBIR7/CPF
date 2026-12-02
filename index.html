@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Central Printing Facility Management System</title>
+<meta name="description" content="Offline-first Central Printing Facility Management System — log print jobs, track paper stock, and generate Wing-wise daily and monthly reports. No server required.">
+<!-- Premium typography (online): Plus Jakarta Sans + Inter + JetBrains Mono.
+     Offline fallback: the CSS font stacks fall back to system fonts, so
+     the layout never breaks without internet. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="app-header no-print">
+  <div class="header-inner">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">🖨</div>
+      <div>
+        <h1>Central <span>Printing</span> Facility</h1>
+        <p>Management System &middot; Offline-first &middot; No server required</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <span class="today-chip" id="todayChip" title="Today"></span>
+      <span class="role-badge" id="roleBadge">Operator</span>
+      <button type="button" class="btn btn-ghost" id="switchRoleBtn">Switch Role</button>
+      <button type="button" class="btn btn-ghost" id="backupBtn" data-requires="supervisor" title="Download a JSON backup of all data (Supervisor only)">Backup JSON</button>
+      <label class="btn btn-ghost file-btn" data-requires="supervisor" title="Restore from a JSON backup (Supervisor only)">Restore JSON
+        <input type="file" id="restoreFile" accept=".json,application/json" hidden>
+      </label>
+    </div>
+  </div>
+</header>
+
+<div class="low-stock-banner no-print" id="lowStockBanner" hidden>
+  <strong>⚠ Low stock warning:</strong> <span id="lowStockText"></span>
+  <button type="button" class="btn btn-small btn-dark" id="lowStockGoBtn">Go to Stock</button>
+</div>
+
+<nav class="top-nav no-print" aria-label="Sections">
+  <a href="#dashboard"><span>▦</span>Dashboard</a>
+  <a href="#newJob"><span>＋</span>New Job</a>
+  <a href="#stockCard"><span>▤</span>Paper Stock</a>
+  <a href="#analytics"><span>▮</span>Wing Analytics</a>
+  <a href="#registerCard"><span>☰</span>Job Register</a>
+</nav>
+
+<main class="container" id="dashboard">
+  <!-- ============ HERO ============ -->
+  <section class="hero no-print" aria-label="Overview">
+    <div>
+      <h2>Printing at a <span>glance.</span></h2>
+      <p>Log a job in seconds, watch stock update itself, and see every wing's work in one beautiful dashboard — online on Vercel, or completely offline on this PC.</p>
+      <div class="hero-cta" style="margin-top:16px">
+        <a class="btn" href="#newJob">＋ Log a New Job</a>
+        <a class="btn btn-ghost" href="#registerCard">View Reports</a>
+      </div>
+    </div>
+    <div class="hero-stat">
+      <strong id="heroJobs">0</strong><span>Jobs in view</span>
+      <strong id="heroSheets" style="margin-top:10px">0</strong><span>Sheets used</span>
+    </div>
+  </section>
+
+  <!-- ============ SUMMARY CARDS ============ -->
+  <section class="stats-grid" aria-label="Summary">
+    <div class="stat-card"><div class="stat-top"><span class="stat-label">Jobs (filtered)</span><span class="stat-icon" aria-hidden="true">🗂</span></div><strong class="stat-value" id="statJobs">0</strong><span class="stat-sub" id="statJobsSub">All time</span></div>
+    <div class="stat-card"><div class="stat-top"><span class="stat-label">Total Impressions</span><span class="stat-icon" aria-hidden="true">◉</span></div><strong class="stat-value" id="statImpressions">0</strong><span class="stat-sub">Printer clicks</span></div>
+    <div class="stat-card"><div class="stat-top"><span class="stat-label">Sheets Used</span><span class="stat-icon" aria-hidden="true">▤</span></div><strong class="stat-value" id="statSheets">0</strong><span class="stat-sub" id="statSheetsSub">Across all paper sizes</span></div>
+    <div class="stat-card"><div class="stat-top"><span class="stat-label">B/W vs Colour</span><span class="stat-icon" aria-hidden="true">◐</span></div><strong class="stat-value" id="statColourSplit">0 / 0</strong><span class="stat-sub">B/W impressions / Colour impressions</span></div>
+    <div class="stat-card"><div class="stat-top"><span class="stat-label">Completed</span><span class="stat-icon" aria-hidden="true">✓</span></div><strong class="stat-value" id="statCompleted">0</strong><span class="stat-sub" id="statPendingSub">0 pending &middot; 0 printing</span></div>
+  </section>
+
+  <!-- ============ LIVE VISUAL DASHBOARD ============ -->
+  <section class="card charts-card no-print" aria-labelledby="chartsTitle">
+    <div class="card-head">
+      <div>
+        <h2 id="chartsTitle">Live Visual Dashboard</h2>
+        <p class="card-sub">Every chart follows the filters below. Click a wing bar to filter the register to that wing.</p>
+      </div>
+      <button type="button" class="btn btn-outline btn-small" id="clearWingFilterBtn">Show All Wings</button>
+    </div>
+    <div class="charts-grid">
+      <div class="chart-box">
+        <h3>Impressions by Wing</h3>
+        <div id="wingChart" class="chart"></div>
+        <p class="chart-hint" id="wingChartHint">No data yet — load sample data or log a job.</p>
+      </div>
+      <div class="chart-box">
+        <h3>B/W vs Colour</h3>
+        <div id="colourChart" class="chart donut-wrap"></div>
+        <div class="legend" id="colourLegend"></div>
+      </div>
+      <div class="chart-box">
+        <h3>Jobs by Day</h3>
+        <div id="trendChart" class="chart trend-chart"></div>
+        <p class="chart-hint">Jobs per day in the filtered period (up to 14 days).</p>
+      </div>
+      <div class="chart-box">
+        <h3>Paper Stock Level</h3>
+        <div id="stockChart" class="chart"></div>
+        <p class="chart-hint">Remaining stock vs opening stock. Red = below low-stock threshold.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="layout">
+    <!-- ============ QUICK JOB ENTRY ============ -->
+    <section class="card form-card" id="newJob" aria-labelledby="formTitle">
+      <div class="card-head">
+        <div>
+          <h2 id="formTitle">Quick Job Entry</h2>
+          <p class="card-sub">Log a job in seconds. <kbd>Ctrl</kbd> + <kbd>Enter</kbd> saves. Fields marked * are required.</p>
+        </div>
+        <span class="job-id-chip">Next Job ID: <strong id="nextJobId">PRT-2026-001</strong></span>
+      </div>
+
+      <form id="jobForm" novalidate>
+        <input type="hidden" id="editingId" value="">
+        <div class="form-grid">
+          <div class="form-section full">① &nbsp;Job Details</div>
+          <div class="field">
+            <label for="jobDate">Date / Time *</label>
+            <input type="datetime-local" id="jobDate" required>
+          </div>
+          <div class="field">
+            <label for="wing">Wing / Branch / Dept *</label>
+            <select id="wing" required>
+              <option value="" disabled selected>Select wing…</option>
+              <option>Comsec &amp; IT Wing</option>
+              <option>Tac Wing</option>
+              <option>Telecomm Wing</option>
+              <option>OA Wing</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div class="field full" id="otherWingWrap" hidden>
+            <label for="otherWing">Specify Wing / Department *</label>
+            <input type="text" id="otherWing" placeholder="e.g. Admin Wing, Medical Branch…" maxlength="80" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="requestedBy">Requested By — Rank / Designation &amp; Name *</label>
+            <input type="text" id="requestedBy" placeholder="e.g. Maj Ahmed Khan" required maxlength="100" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="operatorName">Operator Name *</label>
+            <input type="text" id="operatorName" list="operatorList" placeholder="Operator who logged / executed the job" required maxlength="80" autocomplete="off">
+            <datalist id="operatorList"></datalist>
+          </div>
+          <div class="field full">
+            <label for="docTitle">Document Title / File Name *</label>
+            <input type="text" id="docTitle" placeholder="e.g. Weekly Training Schedule — Week 12" required maxlength="150" autocomplete="off">
+          </div>
+          <div class="field full">
+            <label for="attachment">Attachment reference (optional)</label>
+            <div class="file-row">
+              <input type="file" id="attachment">
+              <span class="file-hint" id="attachmentName">No file chosen — only the file name is stored, for the audit trail.</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="purpose">Purpose *</label>
+            <select id="purpose" required>
+              <option value="" disabled selected>Select purpose…</option>
+              <option>Official Correspondence</option>
+              <option>Training Material</option>
+              <option>Briefing</option>
+              <option>SOP/Manual</option>
+              <option>Routine</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="paperSize">Paper Size *</label>
+            <select id="paperSize" required>
+              <option>A4</option>
+              <option>A3</option>
+              <option>Legal</option>
+              <option>Letter</option>
+              <option>Card/Photo</option>
+              <option>Large Format</option>
+            </select>
+          </div>
+
+          <div class="form-section full">② &nbsp;Print Settings</div>
+          <fieldset class="field">
+            <legend>Colour Mode *</legend>
+            <div class="radio-row">
+              <label class="radio-pill"><input type="radio" name="colourMode" value="B/W" checked> Black &amp; White (B/W)</label>
+              <label class="radio-pill"><input type="radio" name="colourMode" value="Color"> Colour</label>
+            </div>
+          </fieldset>
+          <fieldset class="field">
+            <legend>Sides Mode *</legend>
+            <div class="radio-row">
+              <label class="radio-pill"><input type="radio" name="sidesMode" value="Single-sided"> Single-sided</label>
+              <label class="radio-pill"><input type="radio" name="sidesMode" value="Duplex" checked> Duplex (Back-to-Back)</label>
+            </div>
+          </fieldset>
+
+          <div class="field">
+            <label for="pagesPerCopy">Pages per Copy *</label>
+            <input type="number" id="pagesPerCopy" min="1" step="1" value="1" required>
+          </div>
+          <div class="field">
+            <label for="copies">No. of Copies *</label>
+            <input type="number" id="copies" min="1" step="1" value="1" required>
+          </div>
+          <div class="form-section full">③ &nbsp;Classification &amp; Machine</div>
+          <div class="field">
+            <label for="priority">Priority *</label>
+            <select id="priority" required>
+              <option>Routine</option>
+              <option>Urgent</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="classification">Classification *</label>
+            <select id="classification" required>
+              <option>Unclassified</option>
+              <option>Restricted</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="printer">Machine / Printer Used *</label>
+            <select id="printer" required></select>
+          </div>
+          <div class="field">
+            <label for="status">Job Status *</label>
+            <select id="status" required>
+              <option>Pending</option>
+              <option>Printing</option>
+              <option>Completed</option>
+              <option>Rejected</option>
+            </select>
+            <span class="field-hint">Stock is deducted only when a job becomes Completed.</span>
+          </div>
+          <div class="field full">
+            <label for="notes">Notes (optional)</label>
+            <textarea id="notes" rows="2" placeholder="Anything the operator or supervisor should know…" maxlength="500"></textarea>
+          </div>
+        </div>
+
+        <div class="calc-preview" aria-live="polite">
+          <div class="calc-item"><span>Total Impressions</span><strong id="calcImpressions">1</strong><small>Pages per copy &times; No. of copies</small></div>
+          <div class="calc-item"><span>Estimated Sheets Used</span><strong id="calcSheets">1</strong><small id="calcSheetsNote">Duplex: ceil(impressions / 2)</small></div>
+          <div class="calc-item"><span>Paper Size</span><strong id="calcPaper">A4</strong><small id="calcStockNote">Stock available: —</small></div>
+        </div>
+
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary" id="saveJobBtn">Save Job</button>
+          <button type="button" class="btn btn-outline" id="resetFormBtn">Clear Form</button>
+          <button type="button" class="btn btn-ghost btn-dark" id="cancelEditBtn" hidden>Cancel Edit</button>
+        </div>
+        <p class="form-error" id="formError" role="alert"></p>
+      </form>
+    </section>
+
+    <!-- ============ RIGHT COLUMN: STOCK + SETTINGS ============ -->
+    <div class="stack">
+      <section class="card" id="stockCard" aria-labelledby="stockTitle">
+        <div class="card-head">
+          <div>
+            <h2 id="stockTitle">Paper &amp; Consumables Stock</h2>
+            <p class="card-sub">Sheets are deducted automatically when a job becomes Completed.</p>
+          </div>
+        </div>
+        <div class="table-wrap" style="border:none">
+          <table class="stock-table">
+            <thead><tr><th>Paper Size</th><th>Available</th><th>Low-stock at</th><th>Status</th><th>Restock (Supervisor)</th></tr></thead>
+            <tbody id="stockBody"></tbody>
+          </table>
+        </div>
+        <p class="lock-note" id="stockLockNote">🔒 Restocking, thresholds and printer management need the Supervisor / Admin role. Use “Switch Role” above.</p>
+      </section>
+
+      <section class="card" aria-labelledby="settingsTitle">
+        <div class="card-head">
+          <div>
+            <h2 id="settingsTitle">Printers &amp; Settings</h2>
+            <p class="card-sub">Supervisor / Admin only.</p>
+          </div>
+        </div>
+        <h3>Printers / Machines</h3>
+        <ul class="printer-list" id="printerList"></ul>
+        <form class="inline-form" id="addPrinterForm">
+          <input type="text" id="newPrinterName" placeholder="Add a printer, e.g. Heavy Photocopier 3" maxlength="60" data-requires="supervisor">
+          <button type="submit" class="btn btn-small" data-requires="supervisor">Add Printer</button>
+        </form>
+        <h3 style="margin-top:18px">Monthly Impression Quota per Wing</h3>
+        <div class="quota-grid" id="quotaGrid"></div>
+        <button type="button" class="btn btn-small" id="saveQuotasBtn" data-requires="supervisor" style="margin-top:12px">Save Quotas</button>
+        <h3 style="margin-top:18px">Supervisor PIN</h3>
+        <form class="inline-form" id="changePinForm">
+          <input type="password" id="newPin" placeholder="New 4-digit PIN" maxlength="8" inputmode="numeric" data-requires="supervisor">
+          <button type="submit" class="btn btn-small" data-requires="supervisor">Change PIN</button>
+        </form>
+        <p class="settings-note">Default Supervisor PIN is <strong>1234</strong>. Change it after first use. The PIN is stored only on this computer, in local storage.</p>
+      </section>
+    </div>
+  </div>
+
+  <!-- ============ WING-WISE BREAKDOWN ============ -->
+  <section class="card" style="margin-top:20px" id="analytics" aria-labelledby="wingTitle">
+    <div class="card-head">
+      <div>
+        <h2 id="wingTitle">Wing-wise Breakdown</h2>
+        <p class="card-sub" id="wingSub">Filtered period. Quota is monthly impressions per wing.</p>
+      </div>
+    </div>
+    <div class="table-wrap" style="border:none">
+      <table class="wing-table">
+        <thead><tr><th>Wing / Dept</th><th>Jobs</th><th>Impressions</th><th>Sheets Used</th><th>B/W Impr.</th><th>Colour Impr.</th><th>Monthly Quota Use</th></tr></thead>
+        <tbody id="wingBody"></tbody>
+        <tfoot><tr><td>Total</td><td id="wingTotalJobs">0</td><td id="wingTotalImpr">0</td><td id="wingTotalSheets">0</td><td id="wingTotalBw">0</td><td id="wingTotalColor">0</td><td></td></tr></tfoot>
+      </table>
+    </div>
+  </section>
+
+  <!-- ============ JOB REGISTER / REPORTS ============ -->
+  <section class="card" style="margin-top:20px" id="registerCard" aria-labelledby="registerTitle">
+    <div class="print-only print-header">
+      <h1>Central Printing Facility — Daily Register</h1>
+      <p id="printMeta"></p>
+    </div>
+    <div class="card-head no-print">
+      <div>
+        <h2 id="registerTitle">Job Register &amp; Reports</h2>
+        <p class="card-sub">Filter, search, export, or print the register. Export and clearing records need Supervisor / Admin.</p>
+      </div>
+    </div>
+
+    <div class="filter-bar no-print">
+      <div class="field">
+        <label>Date Range</label>
+        <div class="preset-row" id="presetRow">
+          <button type="button" class="preset-btn" data-preset="today">Today</button>
+          <button type="button" class="preset-btn" data-preset="7days">Last 7 Days</button>
+          <button type="button" class="preset-btn" data-preset="month">This Month</button>
+          <button type="button" class="preset-btn active" data-preset="all">All Time</button>
+          <button type="button" class="preset-btn" data-preset="custom">Custom</button>
+        </div>
+      </div>
+      <div class="field"><label for="fromDate">From</label><input type="date" id="fromDate" disabled></div>
+      <div class="field"><label for="toDate">To</label><input type="date" id="toDate" disabled></div>
+      <div class="field">
+        <label for="wingFilter">Wing</label>
+        <select id="wingFilter">
+          <option value="">All Wings</option>
+          <option>Comsec &amp; IT Wing</option>
+          <option>Tac Wing</option>
+          <option>Telecomm Wing</option>
+          <option>OA Wing</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="statusFilter">Status</label>
+        <select id="statusFilter">
+          <option value="">All Statuses</option>
+          <option>Pending</option>
+          <option>Printing</option>
+          <option>Completed</option>
+          <option>Rejected</option>
+        </select>
+      </div>
+      <div class="field search"><label for="searchInput">Search — Job ID, Requester, Document Title, or Purpose</label>
+        <input type="text" id="searchInput" placeholder="Type to search…  ( / focuses here )" autocomplete="off">
+      </div>
+    </div>
+
+    <div class="toolbar no-print">
+      <button type="button" class="btn btn-success" id="exportCsvBtn" data-requires="supervisor">Export to Excel / CSV</button>
+      <button type="button" class="btn btn-outline" id="printRegisterBtn">Print Daily Register</button>
+      <button type="button" class="btn btn-outline" id="loadSampleBtn">Load Sample Data</button>
+      <button type="button" class="btn btn-danger" id="clearAllBtn" data-requires="supervisor">Clear All Records</button>
+      <span class="spacer"></span>
+      <span class="result-count" id="resultCount"></span>
+    </div>
+
+    <div class="table-wrap">
+      <table class="register">
+        <thead><tr>
+          <th>Job ID / Date</th><th>Wing</th><th>Requested By</th><th>Document / Purpose</th>
+          <th>Paper / Mode</th><th class="num">Pages &times; Copies</th><th class="num">Impr.</th><th class="num">Sheets</th>
+          <th>Priority / Class</th><th>Printer</th><th>Status</th><th>Operator</th><th class="no-print">Actions</th>
+        </tr></thead>
+        <tbody id="registerBody"></tbody>
+      </table>
+      <div class="empty-state" id="emptyState" hidden>
+        <strong>No print jobs yet</strong>
+        Log your first job above, or use “Load Sample Data” to try the system with realistic jobs.
+      </div>
+    </div>
+    <div class="print-only print-sign">
+      <div>Prepared by (Operator)</div><div>Checked by (Supervisor)</div><div>Date</div>
+    </div>
+  </section>
+</main>
+
+<footer class="app-footer no-print">
+  <p><strong>How it runs:</strong> open <code>index.html</code> in any modern browser, or open this folder in VS Code and use Live Server. All data stays on this computer (IndexedDB, with localStorage fallback). See <code>README.md</code> for setup.</p>
+  <p>Stock is deducted only for Completed jobs, once per job — editing a Completed job adjusts the difference, and moving it out of Completed returns the sheets.</p>
+</footer>
+
+<!-- ============ ROLE MODAL ============ -->
+<div class="modal-backdrop no-print" id="roleModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="roleModalTitle">
+    <h2 id="roleModalTitle">Switch Role</h2>
+    <p>Operator logs jobs and updates statuses. Supervisor / Admin can also restock, manage printers and settings, export reports, and clear records.</p>
+    <div class="role-choices">
+      <label class="role-choice"><input type="radio" name="roleChoice" value="Operator" checked>
+        <span><strong>Operator</strong><small>Log jobs, update job status, view reports.</small></span></label>
+      <label class="role-choice"><input type="radio" name="roleChoice" value="Supervisor">
+        <span><strong>Supervisor / Admin</strong><small>Everything above, plus stock, printers, export and record management. Requires PIN.</small></span></label>
+    </div>
+    <div class="field" id="pinWrap" hidden>
+      <label for="supervisorPin">Supervisor PIN</label>
+      <input type="password" id="supervisorPin" placeholder="Enter PIN" inputmode="numeric" autocomplete="off">
+      <span class="pin-hint">Default PIN: 1234 — change it in Printers &amp; Settings.</span>
+    </div>
+    <p class="form-error" id="roleError"></p>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-outline" id="roleCancelBtn">Cancel</button>
+      <button type="button" class="btn btn-primary" id="roleConfirmBtn">Switch Role</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-wrap no-print" id="toastWrap" aria-live="polite"></div>
+
+<script src="js/db.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
