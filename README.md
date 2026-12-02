@@ -18,6 +18,8 @@ fallback) and survives closing the browser.
 ```
 central-printing-facility/
 ├── index.html          Main screen: job entry, stock, analytics, register
+├── assets/
+│   └── logo.png        Institution logo (red disc emblem, transparent background)
 ├── vercel.json         Vercel static-hosting config (no build step)
 ├── css/
 │   └── style.css       All styling, responsive layout and print styles
@@ -240,6 +242,3 @@ The role is remembered on this computer only.
 No data leaves this computer. There are no accounts, no tracking, no
 external requests, and no server. The only file ever written is the one
 you explicitly download (CSV export or JSON backup).
-#   C P F  
- #   C P F  
- 

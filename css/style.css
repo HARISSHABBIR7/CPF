@@ -494,3 +494,52 @@ table.register { width: 100%; border-collapse: collapse; font-size: .89rem; min-
   .print-sign { margin-top: 24px; display: flex; justify-content: space-between; }
   .print-sign div { border-top: 1px solid #000; padding-top: 4px; width: 30%; }
 }
+
+/* ==========================================================================
+   Institution logo — placed where it belongs, and nothing else changed
+   in the logic. The logo file is assets/logo.png (the supplied emblem,
+   trimmed to its red disc with a transparent background).
+   ========================================================================== */
+
+/* Header: the logo replaces the old printer emoji. The red disc pops
+   against the dark navy header, with a thin red accent line underneath. */
+.app-header { border-bottom: 3px solid #d92027; }
+.brand-mark {
+  background: #fff; box-shadow: 0 8px 20px rgba(0, 0, 0, .35), inset 0 0 0 2px rgba(255, 255, 255, .6);
+  padding: 2px;
+}
+.brand-mark img { display: block; width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
+
+/* Hero: large logo above the heading, white ring so the red disc reads
+   cleanly on the dark gradient. */
+.hero-logo {
+  display: block; width: 96px; height: 96px; border-radius: 50%; object-fit: cover;
+  background: #fff; padding: 3px; margin-bottom: 16px; position: relative; z-index: 1;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, .4), 0 0 0 5px rgba(255, 255, 255, .14);
+}
+
+/* Footer brand row + role modal logo */
+.footer-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.footer-brand img { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; background: #fff; padding: 1px; box-shadow: 0 3px 10px rgba(11, 21, 38, .18); }
+.footer-brand span { font-size: .88rem; line-height: 1.45; color: var(--ink-soft); }
+.modal-logo { display: block; width: 64px; height: 64px; border-radius: 50%; object-fit: cover; background: #fff; margin: 0 auto 14px; box-shadow: 0 8px 22px rgba(11, 21, 38, .22); }
+.modal h2 { text-align: center; }
+.modal-logo + h2 { text-align: center; }
+
+/* Print register: logo at the top-left of the printed page */
+.print-logo { float: left; width: 64px; height: 64px; border-radius: 50%; object-fit: cover; margin: 0 14px 8px 0; }
+
+/* ---------- Responsiveness for the logo & header ---------- */
+@media (max-width: 760px) {
+  .brand-mark img { width: 40px; height: 40px; }
+  .brand-mark { width: 44px; height: 44px; }
+  .hero-logo { width: 72px; height: 72px; margin-bottom: 12px; }
+  .hero-stat { text-align: left; width: 100%; display: flex; gap: 22px; align-items: baseline; flex-wrap: wrap; }
+  .hero-stat strong { font-size: 1.55rem; }
+  .header-actions .today-chip { display: none; }
+  .brand p { display: none; }
+}
+@media (max-width: 420px) {
+  .brand h1 { font-size: 1.08rem; }
+  .hero { padding: 20px; }
+}
