@@ -241,4 +241,5 @@ No data leaves this computer. There are no accounts, no tracking, no
 external requests, and no server. The only file ever written is the one
 you explicitly download (CSV export or JSON backup).
 #   C P F  
+ #   C P F  
  
