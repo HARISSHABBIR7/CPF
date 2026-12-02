@@ -15,7 +15,7 @@
   var WINGS = ['Comsec & IT Wing', 'Tac Wing', 'Telecomm Wing', 'OA Wing', 'Other'];
   var PAPER_SIZES = ['A4', 'A3', 'Legal', 'Letter', 'Card/Photo', 'Large Format'];
   var DEFAULT_STOCK = {
-    'A4':           { available: 5000, threshold: 500, reamSize: 500 },
+    'A4':           { available: 0, threshold: 500, reamSize: 500 },
     'A3':           { available: 1000, threshold: 200, reamSize: 250 },
     'Legal':        { available: 1000, threshold: 200, reamSize: 500 },
     'Letter':       { available: 1000, threshold: 200, reamSize: 500 },
