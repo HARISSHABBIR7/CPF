@@ -140,7 +140,7 @@
       PAPER_SIZES.forEach(function (size) {
         var row = stockRows.find(function (r) { return r.id === size; });
         state.stock[size] = row
-          ? { available: num(row.available, 0), threshold: num(row.threshold, 0), reamSize: num(row.reamSize, 500) }
+          ? { available: Math.max(0, num(row.available, 0)), threshold: Math.max(0, num(row.threshold, 0)), reamSize: Math.max(1, num(row.reamSize, 500)) }
           : { available: DEFAULT_STOCK[size].available, threshold: DEFAULT_STOCK[size].threshold, reamSize: DEFAULT_STOCK[size].reamSize };
       });
       state.printers = printerRows.length ? printerRows.map(function (r) { return r.name; }) : DEFAULT_PRINTERS.slice();
@@ -217,8 +217,13 @@
     $('calcSheetsNote').textContent = sides === 'Duplex' ? 'Duplex: ceil(impressions / 2)' : 'Single-sided: 1 sheet per impression';
     var paper = $('paperSize').value;
     $('calcPaper').textContent = paper;
-    var avail = state.stock[paper] ? state.stock[paper].available : 0;
-    $('calcStockNote').textContent = 'Stock available: ' + fmt(avail) + ' sheets' + (sheets > avail ? ' — not enough for this job' : '');
+    // 0 means exactly 0 — truly out of stock, never a blank, a dash or a default.
+    var avail = state.stock[paper] ? Math.max(0, num(state.stock[paper].available, 0)) : 0;
+    if (avail === 0) {
+      $('calcStockNote').textContent = 'Stock available: 0 sheets — OUT OF STOCK, restock required before completing this job.';
+    } else {
+      $('calcStockNote').textContent = 'Stock available: ' + fmt(avail) + ' sheets' + (sheets > avail ? ' — not enough for this job' : '');
+    }
     $('calcStockNote').style.color = sheets > avail ? '#fca5a5' : '';
   }
 
@@ -284,12 +289,18 @@
      - Any other status -> Completed: deduct.
      - Deleting a Completed job: return its sheets. */
   function reconcileStock(job, oldJob) {
+    // Snapshot first: if any check below fails, stock is restored exactly —
+    // a failed save must never change stock in memory, even by 1 sheet.
+    var snapshot = {};
+    PAPER_SIZES.forEach(function (size) { snapshot[size] = state.stock[size] ? state.stock[size].available : 0; });
+    function restoreSnapshot() { PAPER_SIZES.forEach(function (size) { if (state.stock[size]) state.stock[size].available = snapshot[size]; }); }
+    function fail(error) { restoreSnapshot(); return { ok: false, error: error }; }
     var newSheets = calcSheets(calcImpressions(job.pagesPerCopy, job.copies), job.sidesMode);
     var wasDeducted = !!(oldJob && oldJob.stockDeducted);
     var oldSheets = wasDeducted ? num(oldJob.sheetsDeducted, 0) : 0;
     var shouldDeduct = job.status === 'Completed';
     var stock = state.stock[job.paperSize];
-    if (!stock) return { ok: false, error: 'Unknown paper size: ' + job.paperSize };
+    if (!stock) return fail('Unknown paper size: ' + job.paperSize);
     // Paper size changed on a job that had already deducted stock: return the
     // old deduction to the old size first, then deduct from the new size.
     if (wasDeducted && oldJob && oldJob.paperSize !== job.paperSize) {
@@ -303,19 +314,22 @@
       return { ok: true };
     }
     if (!wasDeducted && shouldDeduct) {
-      if (stock.available < newSheets) {
-        return { ok: false, error: 'Not enough ' + job.paperSize + ' stock: need ' + fmt(newSheets) + ' sheets, only ' + fmt(stock.available) + ' available. Restock first, or save as Pending.' };
+      if (stock.available === 0) {
+        return fail('OUT OF STOCK: ' + job.paperSize + ' has 0 sheets available. Restock it first, or save this job as Pending — it cannot be Completed with 0 sheets.');
       }
-      stock.available -= newSheets;
+      if (stock.available < newSheets) {
+        return fail('Not enough ' + job.paperSize + ' stock: need ' + fmt(newSheets) + ' sheets, only ' + fmt(stock.available) + ' available. Restock first, or save as Pending.');
+      }
+      stock.available = Math.max(0, stock.available - newSheets);
       job.stockDeducted = true; job.sheetsDeducted = newSheets;
       return { ok: true };
     }
     if (wasDeducted && shouldDeduct) {
       var diff = newSheets - oldSheets;
       if (diff > 0 && stock.available < diff) {
-        return { ok: false, error: 'Not enough ' + job.paperSize + ' stock for the edited job: need ' + fmt(diff) + ' more sheets, only ' + fmt(stock.available) + ' available.' };
+        return fail('Not enough ' + job.paperSize + ' stock for the edited job: need ' + fmt(diff) + ' more sheets, only ' + fmt(stock.available) + ' available.');
       }
-      stock.available -= diff;
+      stock.available = Math.max(0, stock.available - diff);
       job.stockDeducted = true; job.sheetsDeducted = newSheets;
       return { ok: true };
     }
@@ -433,19 +447,28 @@
     var low = [];
     PAPER_SIZES.forEach(function (size) {
       var s = state.stock[size] || DEFAULT_STOCK[size];
-      var isLow = s.available < s.threshold;
-      if (isLow) low.push(size + ' (' + fmt(s.available) + ' left, threshold ' + fmt(s.threshold) + ')');
+      // 0 is a real state, not a missing value: it means OUT OF STOCK.
+      var isOut = s.available === 0;
+      var isLow = !isOut && s.available < s.threshold;
+      if (isOut) low.push(size + ' — OUT OF STOCK (0 sheets)');
+      else if (isLow) low.push(size + ' (' + fmt(s.available) + ' left, threshold ' + fmt(s.threshold) + ')');
       var tr = document.createElement('tr');
-      if (isLow) tr.className = 'low';
+      if (isOut) tr.className = 'out';
+      else if (isLow) tr.className = 'low';
       tr.innerHTML =
         '<td><strong>' + escapeHtml(size) + '</strong><span class="cell-sub">Ream = ' + fmt(s.reamSize) + ' sheets</span></td>' +
         '<td class="stock-num">' + fmt(s.available) + '</td>' +
         '<td><input type="number" class="threshold-input" min="0" step="1" value="' + s.threshold + '" data-threshold-for="' + escapeHtml(size) + '" ' + (isSupervisor() ? '' : 'disabled') + ' aria-label="Low-stock threshold for ' + escapeHtml(size) + '"></td>' +
-        '<td>' + (isLow ? '<span class="badge badge-low">LOW STOCK</span>' : '<span class="badge badge-ok">OK</span>') + '</td>' +
+        '<td>' + (isOut ? '<span class="badge badge-out">OUT OF STOCK</span>' : isLow ? '<span class="badge badge-low">LOW STOCK</span>' : '<span class="badge badge-ok">OK</span>') + '</td>' +
         '<td><div class="stock-actions">' +
           '<button type="button" class="btn btn-small" data-restocksheets="' + s.reamSize + '" data-size="' + escapeHtml(size) + '" ' + (isSupervisor() ? '' : 'disabled') + '>+ ' + fmt(s.reamSize) + ' (1 ream)</button>' +
           '<input type="number" min="1" step="1" placeholder="Sheets" data-add-for="' + escapeHtml(size) + '" ' + (isSupervisor() ? '' : 'disabled') + ' aria-label="Sheets to add for ' + escapeHtml(size) + '">' +
           '<button type="button" class="btn btn-small btn-outline" data-add-btn="' + escapeHtml(size) + '" ' + (isSupervisor() ? '' : 'disabled') + '>Add</button>' +
+        '</div>' +
+        '<div class="stock-actions stock-set-row">' +
+          '<input type="number" min="0" step="1" value="' + s.available + '" data-set-for="' + escapeHtml(size) + '" ' + (isSupervisor() ? '' : 'disabled') + ' aria-label="Set exact stock for ' + escapeHtml(size) + ' (0 = out of stock)">' +
+          '<button type="button" class="btn btn-small btn-outline" data-set-btn="' + escapeHtml(size) + '" ' + (isSupervisor() ? '' : 'disabled') + '>Set Stock</button>' +
+          '<span class="cell-sub">Set exact stock — enter 0 when there is no stock.</span>' +
         '</div></td>';
       body.appendChild(tr);
     });
@@ -679,12 +702,12 @@
     PAPER_SIZES.forEach(function (size) {
       var s = state.stock[size] || DEFAULT_STOCK[size];
       var opening = DEFAULT_STOCK[size].available || 1;
-      var pct = Math.min(100, Math.round((s.available / opening) * 100));
+      var pct = Math.min(100, Math.round((Math.max(0, s.available) / opening) * 100));
       var low = s.available < s.threshold;
       var row = document.createElement('div');
       row.className = 'bar-row';
       row.style.cursor = 'default';
-      row.title = size + ': ' + fmt(s.available) + ' sheets left (' + pct + '% of opening stock)';
+      row.title = s.available === 0 ? size + ': OUT OF STOCK (0 sheets)' : size + ': ' + fmt(s.available) + ' sheets left (' + pct + '% of opening stock)';
       row.innerHTML =
         '<span class="bar-label">' + escapeHtml(size) + '</span>' +
         '<span class="bar-track"><span class="bar-fill" style="display:block;width:' + pct + '%;background:' + (low ? '#dc2626' : pct < 50 ? '#d97706' : '#059669') + '"></span></span>' +
@@ -780,6 +803,7 @@
         }
         PAPER_SIZES.forEach(function (size) {
           if (!state.stock[size]) state.stock[size] = Object.assign({}, DEFAULT_STOCK[size]);
+          else state.stock[size].available = Math.max(0, num(state.stock[size].available, 0));
         });
         state.jobs.forEach(function (job) {
           var m = /^PRT-(\d{4})-(\d+)$/.exec(job.id || '');
@@ -937,6 +961,18 @@
         state.stock[size2].available += amount;
         saveStock().then(renderAll);
         toast(fmt(amount) + ' ' + size2 + ' sheets added.', 'success');
+        return;
+      }
+      var setBtn = e.target.closest('[data-set-btn]');
+      if (setBtn) {
+        var size3 = setBtn.dataset.setBtn;
+        var setInput = document.querySelector('[data-set-for="' + size3 + '"]');
+        if (!setInput || setInput.value === '' || setInput.value === null) { toast('Enter the exact stock for ' + size3 + ' — 0 means no stock.', 'error'); return; }
+        var exact = num(setInput.value, -1);
+        if (exact < 0) { toast('Stock cannot be negative. Enter 0 or more.', 'error'); return; }
+        state.stock[size3].available = exact;
+        saveStock().then(renderAll);
+        toast(exact === 0 ? size3 + ' stock set to 0 — OUT OF STOCK. Jobs on ' + size3 + ' cannot be Completed until it is restocked.' : size3 + ' stock set to ' + fmt(exact) + ' sheets.', exact === 0 ? 'warning' : 'success');
       }
     });
     $('stockBody').addEventListener('change', function (e) {

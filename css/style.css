@@ -110,7 +110,7 @@ kbd {
   width: 60px; height: 60px; flex: none; display: grid; place-items: center;
   line-height: 1; background: transparent; border-radius: 50%;
 }
-.brand-mark img { display: block; width: 60px; height: 60px; aspect-ratio: 1 / 1; object-fit: contain; border-radius: 50%; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .4)); }
+.brand-mark img { display: block; width: 60px; height: 60px; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 50%; box-shadow: 0 0 0 2px rgba(255, 255, 255, .95), 0 6px 14px rgba(0, 0, 0, .4); }
 .brand h1 { letter-spacing: -.02em; }
 .brand h1 span { background: linear-gradient(90deg, #67e8f9, #a5f3fc); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .brand p { font-size: .83rem; color: #a5c4d6; letter-spacing: .02em; }
@@ -518,21 +518,21 @@ table.register { width: 100%; border-collapse: collapse; font-size: .89rem; min-
 .hero-main { display: flex; align-items: center; gap: 24px; flex: 1 1 420px; min-width: 0; position: relative; z-index: 1; }
 .hero-logo {
   display: block; width: 132px; height: 132px; flex: none; aspect-ratio: 1 / 1;
-  object-fit: contain; border-radius: 50%;
-  filter: drop-shadow(0 14px 28px rgba(0, 0, 0, .45));
+  object-fit: cover; border-radius: 50%;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, .95), 0 14px 28px rgba(0, 0, 0, .45);
 }
 .hero-text { min-width: 0; }
 
 /* Footer brand row + role modal logo */
 .footer-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
-.footer-brand img { display: block; width: 40px; height: 40px; flex: none; aspect-ratio: 1 / 1; object-fit: contain; border-radius: 50%; filter: drop-shadow(0 3px 8px rgba(11, 21, 38, .25)); }
+.footer-brand img { display: block; width: 40px; height: 40px; flex: none; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 50%; box-shadow: 0 0 0 2px #fff, 0 3px 8px rgba(11, 21, 38, .25); }
 .footer-brand span { font-size: .88rem; line-height: 1.45; color: var(--ink-soft); }
-.modal-logo { display: block; width: 72px; height: 72px; aspect-ratio: 1 / 1; object-fit: contain; border-radius: 50%; margin: 0 auto 14px; filter: drop-shadow(0 8px 18px rgba(11, 21, 38, .28)); }
+.modal-logo { display: block; width: 72px; height: 72px; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 50%; margin: 0 auto 14px; box-shadow: 0 0 0 2px #fff, 0 8px 18px rgba(11, 21, 38, .28); }
 .modal h2 { text-align: center; }
 .modal-logo + h2 { text-align: center; }
 
 /* Print register: logo at the top-left of the printed page */
-.print-logo { float: left; width: 72px; height: 72px; aspect-ratio: 1 / 1; object-fit: contain; border-radius: 50%; margin: 0 14px 8px 0; }
+.print-logo { float: left; width: 72px; height: 72px; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 50%; margin: 0 14px 8px 0; }
 
 /* ---------- Responsiveness for the logo & header ---------- */
 @media (max-width: 760px) {
@@ -551,3 +551,11 @@ table.register { width: 100%; border-collapse: collapse; font-size: .89rem; min-
   .hero-main { flex-direction: column; align-items: flex-start; gap: 14px; }
   .hero-logo { width: 76px; height: 76px; }
 }
+
+/* ---------- Stock zero state: 0 means OUT OF STOCK, never blank ---------- */
+.badge-out { background: var(--red); color: #fff; border-color: #7f1d1d; }
+.stock-table tr.out td { background: var(--red-bg); }
+.stock-table tr.out td:first-child { border-left: 4px solid var(--red); }
+.stock-table tr.out .stock-num { color: var(--red); }
+.stock-set-row { margin-top: 7px; }
+.stock-set-row input[type="number"] { width: 96px; padding: 8px 10px; }

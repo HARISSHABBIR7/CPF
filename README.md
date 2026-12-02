@@ -164,7 +164,17 @@ Sensible defaults are pre-filled: `A4`, `Black & White (B/W)`, `Duplex`,
   custom number of sheets, and set a **low-stock threshold** per size.
   When stock falls below the threshold, a warning banner appears at the
   top and the row is highlighted red.
+- **Set exact stock (Supervisor):** every size has a “Set Stock” box.
+  Enter the true count on hand — **0 means exactly 0: OUT OF STOCK**.
+  A size at 0 shows a red OUT OF STOCK badge and a red row, the banner
+  names it, the job form says “OUT OF STOCK, restock required”, and a
+  job on that size cannot be Completed until it is restocked (it can
+  still be saved as Pending). Stock can never go below 0, and a failed
+  save never changes stock. Restocking from 0 works with +1 ream or Add.
 - Restocking, thresholds, printers and quotas are **Supervisor only**.
+- The opening defaults (A4 5,000, etc.) are only a starting point —
+  use Set Stock on first use to enter the real count in your store room,
+  including 0 for any size you do not have.
 
 ## Reports & analytics
 
