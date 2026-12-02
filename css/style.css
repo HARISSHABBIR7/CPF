@@ -57,6 +57,11 @@
 }
 
 * { box-sizing: border-box; }
+/* The `hidden` attribute must always win: several components below use
+   display:flex / inline-flex, which would otherwise override it and
+   leave empty banners, the Other-wing field and the Cancel button
+   visible when they should be hidden. */
+[hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
 body {
   margin: 0;
@@ -99,11 +104,13 @@ kbd {
 }
 .brand { display: flex; align-items: center; gap: 14px; min-width: 0; }
 .brand-mark {
-  width: 52px; height: 52px; flex: none; display: grid; place-items: center;
-  font-size: 1.65rem; line-height: 1; border-radius: 16px;
-  background: var(--grad-accent);
-  box-shadow: 0 8px 20px rgba(6, 182, 212, .45), inset 0 0 0 1px rgba(255, 255, 255, .35);
+  /* Logo lockup: the file already carries its own crisp white ring, so
+     this wrapper adds no background, padding or extra border — the disc
+     is shown at exactly 60px, undistorted, centred with the title. */
+  width: 60px; height: 60px; flex: none; display: grid; place-items: center;
+  line-height: 1; background: transparent; border-radius: 50%;
 }
+.brand-mark img { display: block; width: 60px; height: 60px; aspect-ratio: 1 / 1; object-fit: contain; border-radius: 50%; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .4)); }
 .brand h1 { letter-spacing: -.02em; }
 .brand h1 span { background: linear-gradient(90deg, #67e8f9, #a5f3fc); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .brand p { font-size: .83rem; color: #a5c4d6; letter-spacing: .02em; }
@@ -501,39 +508,37 @@ table.register { width: 100%; border-collapse: collapse; font-size: .89rem; min-
    trimmed to its red disc with a transparent background).
    ========================================================================== */
 
-/* Header: the logo replaces the old printer emoji. The red disc pops
-   against the dark navy header, with a thin red accent line underneath. */
+/* Header: red accent line under the header ties the logo's red into the
+   page. The logo itself needs no wrapper styling — see .brand-mark above. */
 .app-header { border-bottom: 3px solid #d92027; }
-.brand-mark {
-  background: #fff; box-shadow: 0 8px 20px rgba(0, 0, 0, .35), inset 0 0 0 2px rgba(255, 255, 255, .6);
-  padding: 2px;
-}
-.brand-mark img { display: block; width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
 
-/* Hero: large logo above the heading, white ring so the red disc reads
-   cleanly on the dark gradient. */
+/* Hero: logo and text in one centred lockup — logo on the left, heading
+   and buttons on the right, vertically centred. No padding or background
+   on the image: the file's own white ring is the border. */
+.hero-main { display: flex; align-items: center; gap: 24px; flex: 1 1 420px; min-width: 0; position: relative; z-index: 1; }
 .hero-logo {
-  display: block; width: 96px; height: 96px; border-radius: 50%; object-fit: cover;
-  background: #fff; padding: 3px; margin-bottom: 16px; position: relative; z-index: 1;
-  box-shadow: 0 14px 34px rgba(0, 0, 0, .4), 0 0 0 5px rgba(255, 255, 255, .14);
+  display: block; width: 132px; height: 132px; flex: none; aspect-ratio: 1 / 1;
+  object-fit: contain; border-radius: 50%;
+  filter: drop-shadow(0 14px 28px rgba(0, 0, 0, .45));
 }
+.hero-text { min-width: 0; }
 
 /* Footer brand row + role modal logo */
 .footer-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
-.footer-brand img { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; background: #fff; padding: 1px; box-shadow: 0 3px 10px rgba(11, 21, 38, .18); }
+.footer-brand img { display: block; width: 40px; height: 40px; flex: none; aspect-ratio: 1 / 1; object-fit: contain; border-radius: 50%; filter: drop-shadow(0 3px 8px rgba(11, 21, 38, .25)); }
 .footer-brand span { font-size: .88rem; line-height: 1.45; color: var(--ink-soft); }
-.modal-logo { display: block; width: 64px; height: 64px; border-radius: 50%; object-fit: cover; background: #fff; margin: 0 auto 14px; box-shadow: 0 8px 22px rgba(11, 21, 38, .22); }
+.modal-logo { display: block; width: 72px; height: 72px; aspect-ratio: 1 / 1; object-fit: contain; border-radius: 50%; margin: 0 auto 14px; filter: drop-shadow(0 8px 18px rgba(11, 21, 38, .28)); }
 .modal h2 { text-align: center; }
 .modal-logo + h2 { text-align: center; }
 
 /* Print register: logo at the top-left of the printed page */
-.print-logo { float: left; width: 64px; height: 64px; border-radius: 50%; object-fit: cover; margin: 0 14px 8px 0; }
+.print-logo { float: left; width: 72px; height: 72px; aspect-ratio: 1 / 1; object-fit: contain; border-radius: 50%; margin: 0 14px 8px 0; }
 
 /* ---------- Responsiveness for the logo & header ---------- */
 @media (max-width: 760px) {
-  .brand-mark img { width: 40px; height: 40px; }
-  .brand-mark { width: 44px; height: 44px; }
-  .hero-logo { width: 72px; height: 72px; margin-bottom: 12px; }
+  .brand-mark, .brand-mark img { width: 48px; height: 48px; }
+  .hero-main { flex-direction: row; gap: 16px; }
+  .hero-logo { width: 84px; height: 84px; }
   .hero-stat { text-align: left; width: 100%; display: flex; gap: 22px; align-items: baseline; flex-wrap: wrap; }
   .hero-stat strong { font-size: 1.55rem; }
   .header-actions .today-chip { display: none; }
@@ -541,5 +546,8 @@ table.register { width: 100%; border-collapse: collapse; font-size: .89rem; min-
 }
 @media (max-width: 420px) {
   .brand h1 { font-size: 1.08rem; }
+  .brand-mark, .brand-mark img { width: 44px; height: 44px; }
   .hero { padding: 20px; }
+  .hero-main { flex-direction: column; align-items: flex-start; gap: 14px; }
+  .hero-logo { width: 76px; height: 76px; }
 }
